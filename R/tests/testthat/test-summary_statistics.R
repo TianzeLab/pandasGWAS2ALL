@@ -25,17 +25,17 @@ test_that("browser opens FTP directories without error", {
   skip_if_offline()
 
   search_DF <- summary_statistics$search(PubMed_id = "27918534")
-  expect_silent(summary_statistics$browser(search_DF, interactive = FALSE))
+  expect_no_error(summary_statistics$browser(search_DF, interactive = FALSE))
 })
 
 test_that("download retrieves files to pandasgwas_home", {
   skip_if_offline()
 
   df <- summary_statistics$search(study_accession_id = "GCST001198")
-  expect_silent(summary_statistics$download(df))
+  expect_no_error(summary_statistics$download(df))
 
   search_DF <- summary_statistics$search(PubMed_id = "20081858")
-  expect_silent(summary_statistics$download(search_DF))
+  expect_no_error(summary_statistics$download(search_DF))
 })
 
 test_that("parse loads downloaded files into a data.frame", {
@@ -44,6 +44,6 @@ test_that("parse loads downloaded files into a data.frame", {
   search_DF <- summary_statistics$search(PubMed_id = "20081858")
   summary_statistics$download(search_DF)
   df <- summary_statistics$parse(search_DF, interactive = FALSE)
-  expect_s4_class(df, "data.frame")
+  expect_s3_class(df, "data.frame")
   expect_true(nrow(df) > 0)
 })

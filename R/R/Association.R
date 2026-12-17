@@ -116,7 +116,7 @@ Association <- function(data = NULL, mode = "Fat") {
 
   NESTED_FIELDS <- c(
     "efo_traits",
-    "snp_allele",
+    "snp_alleles",
     "bg_efo_traits",
     "reported_trait",
     "locations",
@@ -245,7 +245,7 @@ Association <- function(data = NULL, mode = "Fat") {
     }
 
     # snp_alleles
-    raw_snp_alleles <- record$snp_allele
+    raw_snp_alleles <- record$snp_alleles
     if (is.null(raw_snp_alleles)) {
       iterable_snp_alleles <- list()
     } else if (is.list(raw_snp_alleles) && is.null(names(raw_snp_alleles))) {

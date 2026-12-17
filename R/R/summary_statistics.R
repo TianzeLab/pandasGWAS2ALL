@@ -146,37 +146,58 @@ summary_statistics$download <- function(search_DF) {
     url <- paste0("https://", host, dir_path, file_name)
     local_path <- file.path(home_path, file_name)
 
-    skip <- FALSE
-    if (file.exists(local_path)) {
-      local_size <- file.size(local_path)
-      if (local_size > 0) {
-        r <- tryCatch({
-          httr2::req_perform(
-            httr2::req_method(
-              httr2::req_retry(
-                httr2::request(url),
-                max_tries = 6
-              ),
-              "HEAD"
-            )
-          )
-        }, error = function(e) NULL)
-        if (!is.null(r)) {
-          headers <- httr2::resp_headers(r)
-          online_size <- as.numeric(headers[["content-length"]])
-          if (!is.na(online_size) && online_size == local_size) {
-            cat(sprintf("[SKIP]: %s has been downloaded in %s\n", file_name, home_path))
-            skip <- TRUE
-          }
-        }
+    online_size <- NA_real_
+    head_resp <- tryCatch({
+      httr2::req_perform(
+        httr2::req_method(
+          httr2::req_retry(
+            httr2::request(url),
+            max_tries = 6
+          ),
+          "HEAD"
+        )
+      )
+    }, error = function(e) NULL)
+    if (!is.null(head_resp)) {
+      cl <- httr2::resp_headers(head_resp)[["content-length"]]
+      if (!is.null(cl)) online_size <- as.numeric(cl)
+    }
+
+    local_size <- if (file.exists(local_path)) file.size(local_path) else 0
+
+    if (!is.na(online_size) && local_size >= online_size) {
+      cat(sprintf("[SKIP]: %s has been downloaded in %s\n", file_name, home_path))
+      next
+    }
+
+    if (!is.na(online_size) && local_size > 0 && local_size < online_size) {
+      cat(sprintf("[RESUME]: %s local=%d online=%d, resuming from byte %d\n",
+                  file_name, local_size, online_size, local_size))
+      range_req <- httr2::req_headers(
+        httr2::req_retry(httr2::request(url), max_tries = 6),
+        Range = paste0("bytes=", local_size, "-")
+      )
+      resp <- tryCatch(httr2::req_perform(range_req), error = function(e) NULL)
+
+      if (!is.null(resp) && httr2::resp_status(resp) == 206) {
+        chunk <- httr2::resp_body_raw(resp)
+        con <- file(local_path, open = "ab")
+        writeBin(chunk, con)
+        close(con)
+        cat(sprintf("%s (%.2f MB resumed, now %.2f MB total)\n",
+                    file_name, length(chunk) / 1024 / 1024,
+                    file.size(local_path) / 1024 / 1024))
+        next
+      } else {
+        cat(sprintf("[FALLBACK]: server does not support Range, re-downloading %s\n", file_name))
+        unlink(local_path)
       }
     }
 
-    if (!skip) {
-      download.file(url, local_path, mode = "wb", quiet = FALSE)
-      cat(sprintf("%s (%.2f MB) has been downloaded in %s\n",
-                  file_name, file.size(local_path) / 1024 / 1024, home_path))
-    }
+    cat(sprintf("[DOWNLOAD]: %s from %s\n", file_name, url))
+    download.file(url, local_path, mode = "wb", quiet = FALSE)
+    cat(sprintf("%s (%.2f MB) has been downloaded in %s\n",
+                file_name, file.size(local_path) / 1024 / 1024, home_path))
   }
   return(invisible(NULL))
 }
